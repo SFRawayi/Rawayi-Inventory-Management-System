@@ -597,11 +597,20 @@ function renderHistory(){
 function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
 $('#xlsx').onclick=()=>guard(async()=>{
   try{await loadXLSX()}catch{throw new Error('Could not load the Excel tool. Check your connection.')}
-  const stock=lots.map(l=>{const c=calc(l),o={SKU:l.sku,Vendor:l.vendor,'Bill No':l.billNo,'Outward Date':l.outwardDate};for(const s of SIZES){const on=c.sizes.includes(s);o[s+' Sent']=on?c.p[s]:'';o[s+' Received']=on?c.r[s]:'';o[s+' Remaining']=on?c.rem[s]:''}o['Total Sent']=c.P;o['Total Received']=c.R;o['Total Remaining']=c.Rem;o.Status=LABEL[c.status];return o});
+  const sub=[...SIZES,'Total'],G=['Sent','Received','Remaining'],lead=['SKU','Vendor','Bill No','Outward Date'];
+  const aoa=[[...lead,...G.flatMap(g=>[g,...sub.slice(1).map(()=>'')]),'Status'],[...lead.map(()=>''),...G.flatMap(()=>sub),'']];
+  const tot=G.map(()=>sub.map(()=>0));
+  [...lots].sort((a,b)=>String(b.outwardDate).localeCompare(String(a.outwardDate))).forEach(l=>{const c=calc(l);
+    const grp=[s=>c.p[s],s=>c.r[s],s=>c.rem[s]].map((f,gi)=>[...SIZES.map((s,si)=>{if(!c.sizes.includes(s))return'';tot[gi][si]+=f(s);return f(s)}),[c.P,c.R,c.Rem][gi]]);
+    grp.forEach((g,gi)=>tot[gi][5]+=g[5]);
+    aoa.push([l.sku,l.vendor,l.billNo,l.outwardDate,...grp.flat(),LABEL[c.status]])});
+  if(lots.length)aoa.push(['TOTAL','','','',...tot.flat(),'']);
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  ws['!merges']=[...lead.map((_,i)=>({s:{r:0,c:i},e:{r:1,c:i}})),...G.map((_,gi)=>({s:{r:0,c:4+gi*6},e:{r:0,c:9+gi*6}})),{s:{r:0,c:22},e:{r:1,c:22}}];
   const outw=lots.map(l=>{const o={ID:l.id,SKU:l.sku,'Bill No':l.billNo,Vendor:l.vendor,Sizes:l.sizes.join(', ')};for(const s of SIZES)o['Ratio '+s]=l.ratio?.[s]??'';for(const s of SIZES)o['Sent '+s]=l.planned?.[s]??'';const c=calc(l);o['Total Sent']=c.P;o['Consumption (m/pc)']=l.consumption;o['Fabric Needed (m)']=Math.round(c.P*l.consumption*100)/100;o['Outward Date']=l.outwardDate;o.Note=l.note;o['Created By']=l.createdBy;return o});
   const inw=lots.flatMap(l=>(l.inwards||[]).map(i=>{const o={ID:i.id,'Outward ID':l.id,SKU:l.sku,Vendor:l.vendor,'Bill No':l.billNo,'Inward Date':i.date,'Challan / Ref':i.ref};let n=0;for(const s of SIZES){o[s]=int(i.qty?.[s])||'';n+=int(i.qty?.[s])}o.Total=n;o['Created By']=i.by;return o}));
   const wb=XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(stock),'Stock');
+  XLSX.utils.book_append_sheet(wb,ws,'Stock');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(outw),'Outward');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(inw),'Inward');
   XLSX.writeFile(wb,`Rawayi-stock-${today()}.xlsx`);

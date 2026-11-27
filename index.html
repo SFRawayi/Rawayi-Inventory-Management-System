@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stock Management System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact workroom ledger for a garment brand's job-work
+   IDEA: a stitching-unit challan book — every lot sent out, every piece back
+   PICTURE: the live stock ledger itself, size-by-size remaining per lot
+   COLOUR and TYPE: indigo-dye band, white ground, madder red for what's still out; Archivo + Inter
+   LAYOUT: indigo header with tabs and user, totals strip, lot rows; forms in one calm column */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1126);--ink:light-dark(#141932,#e8ebf8);--mute:light-dark(#5b6180,#9ba2c4);--line:light-dark(#e2e5ef,#262c4d);--card:light-dark(#f5f6fb,#151a36);--ind:light-dark(#26348f,#9aa8ff);--band:light-dark(#22307f,#161e55);--red:light-dark(#b8361f,#ff8a72);--redbg:light-dark(#fbebe7,#3a1a17);--ok:light-dark(#1d6b45,#6fd6a2);--okbg:light-dark(#e6f4ec,#14301f);--amb:light-dark(#8a5300,#f2b860);--ambbg:light-dark(#fdf1de,#33260f)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+[hidden]{display:none!important}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--band);color:#fff;padding-bottom:0}
+.hrow{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+header h1{font-size:clamp(26px,4vw,40px);font-weight:700}
+header p{margin:6px 0 18px;color:#c9d0ff}
+.me{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:#d5dbff}
+.me b{color:#fff}
+.me button{background:transparent;border:1.5px solid #5d6cc4;color:#fff;border-radius:9px;padding:0 12px;min-height:38px;font:600 14px Inter,sans-serif;cursor:pointer}
+.role{background:#3a49a8;color:#fff;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600;text-transform:capitalize}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{flex:none;background:transparent;border:0;color:#d5dbff;font:600 15px Inter,sans-serif;padding:12px 16px;min-height:44px;border-radius:10px 10px 0 0;cursor:pointer}
+nav button[aria-current=true]{background:var(--bg);color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--ind);outline-offset:2px}
+.note{background:var(--ambbg);color:var(--amb);padding:10px 14px;border-radius:10px;margin-bottom:16px;font-size:14px}
+.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:14px}
+.sum div{padding:16px 18px;border-right:1px solid var(--line)}.sum div:last-child{border:0}
+.sum b{display:block;font:700 clamp(24px,3.4vw,36px)/1.1 Archivo,sans-serif}
+.sum span{color:var(--mute);font-size:14px}
+.sum .hot b{color:var(--red)}
+.bysize{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px;font-size:14px;color:var(--mute);align-items:center}
+.pill{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px 12px;color:var(--ink);white-space:nowrap}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;align-items:center}
+.tools input{flex:1 1 240px}
+input,select,textarea{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+textarea{min-height:70px;resize:vertical}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+.seg button{border:0;background:transparent;color:var(--mute);font:600 14px Inter,sans-serif;padding:0 14px;min-height:42px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ind);color:var(--bg)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid var(--ind);background:var(--ind);color:var(--bg);font:600 15px Inter,sans-serif;padding:0 18px;min-height:44px;border-radius:10px;cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--ind)}
+.btn.danger{background:transparent;border-color:var(--red);color:var(--red)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.lot{display:grid;grid-template-columns:72px minmax(0,1.1fr) minmax(0,2fr) 92px auto;gap:16px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
+.thumb{width:72px;height:72px;border-radius:12px;background:var(--card);border:1px solid var(--line);overflow:hidden;display:grid;place-items:center;font:700 18px Archivo,sans-serif;color:var(--ind);flex:none}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.meta h3{font-size:18px;overflow-wrap:anywhere}
+.meta p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;margin-top:6px;white-space:nowrap}
+.chip.open{background:var(--redbg);color:var(--red)}.chip.partial{background:var(--ambbg);color:var(--amb)}.chip.done{background:var(--okbg);color:var(--ok)}
+.sizes{display:flex;flex-wrap:wrap;gap:6px}
+.sz{flex:1 1 58px;max-width:110px;background:var(--card);border-radius:10px;padding:6px 8px 8px;position:relative;overflow:hidden}
+.sz b{font-size:12px;color:var(--mute);display:block}
+.sz span{font:700 20px/1.1 Archivo,sans-serif;color:var(--red)}
+.sz span.z{color:var(--ok)}
+.sz small{color:var(--mute);font-size:12px;margin-left:3px;white-space:nowrap}
+.sz i{position:absolute;left:0;bottom:0;height:4px;background:var(--ok)}
+.tot{text-align:right}.tot b{font:700 26px/1 Archivo,sans-serif;display:block}.tot small{color:var(--mute);font-size:13px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.empty{text-align:center;padding:48px 16px;border:1.5px dashed var(--line);border-radius:14px;color:var(--mute)}
+.empty h3{color:var(--ink);margin-bottom:8px}
+.form{max-width:680px}
+.steps{display:flex;gap:6px;margin:4px 0 22px}
+.steps i{flex:1;height:5px;border-radius:9px;background:var(--line)}.steps i.on{background:var(--ind)}
+.stepname{color:var(--mute);font-size:14px;margin-bottom:4px}
+.form h2,.vh{font-size:clamp(24px,3vw,32px);margin-bottom:18px}
+.field{margin-bottom:18px}
+.field label,.lab{display:block;font-weight:600;font-size:15px;margin-bottom:6px}
+.hint{color:var(--mute);font-size:14px;margin-top:4px}
+.or{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:14px;margin:6px 0 18px}.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+.drop{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:center;border:1.5px dashed var(--line);border-radius:14px;padding:14px;cursor:pointer}
+.drop .thumb{width:120px;height:120px}
+.drop input{display:none}
+.ms{position:relative}
+.ms>button{width:100%;text-align:left;justify-content:space-between;background:var(--bg);color:var(--ink);border-color:var(--line)}
+.msPop{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 4px);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.18)}
+.msPop label{display:flex;align-items:center;gap:10px;padding:10px;min-height:44px;border-radius:8px;cursor:pointer;font-weight:500}
+.msPop label:hover{background:var(--card)}
+.msPop input,.chk{width:20px;height:20px;min-height:0;accent-color:var(--ind)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.grid label{font-size:14px;color:var(--mute);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td input{min-height:40px;padding:6px 8px;text-align:right;max-width:110px;margin-left:auto;display:block}
+tfoot td{font-weight:700;border:0}
+.calcline{background:var(--card);border-radius:12px;padding:12px 14px;margin:12px 0 4px;font-size:15px}
+.calcline b{color:var(--ind)}
+.navrow{display:flex;justify-content:space-between;gap:10px;margin-top:26px;flex-wrap:wrap}
+.review{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 18px;background:var(--card);border-radius:14px;padding:16px 18px;margin-bottom:18px}
+.review dt{color:var(--mute);font-size:14px}.review dd{margin:0;font-weight:500;overflow-wrap:anywhere}
+.err{color:var(--red);font-size:14px;margin-top:8px;min-height:20px}
+.incard{display:flex;gap:14px;align-items:center;margin:4px 0 14px}
+.over{color:var(--red)!important;border-color:var(--red)!important}
+.modal{position:fixed;inset:0;background:rgba(8,10,30,.55);display:grid;place-items:center;padding:16px;z-index:20}
+.sheet{background:var(--bg);border-radius:16px;max-width:640px;width:100%;max-height:90vh;overflow:auto;padding:22px}
+.sheet .top{display:flex;gap:16px;align-items:flex-start;margin-bottom:14px}
+.sheet .top .thumb{width:110px;height:110px}
+.sheet h3{font-size:22px}
+.x{margin-left:auto;background:transparent;border:0;font-size:26px;color:var(--mute);min-width:44px;min-height:44px;cursor:pointer}
+.hist{list-style:none;padding:0;margin:8px 0 16px}
+.hist li{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.hist li span{flex:1}
+.mini{border:0;background:transparent;color:var(--red);font-weight:600;cursor:pointer;min-height:36px;font-size:14px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-weight:500;z-index:40;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+.busy{position:fixed;inset:0;z-index:35;display:grid;place-items:center;background:rgba(255,255,255,.35)}
+.busy span{background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:10px;font-weight:600}
+.gate{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.gate .side{background:var(--band);color:#fff;padding:clamp(28px,5vw,72px);display:flex;flex-direction:column;justify-content:space-between;gap:24px}
+.gate .side h1{font-size:clamp(32px,4.5vw,52px)}
+.gate .side p{color:#c9d0ff;max-width:34ch}
+.ledger{display:grid;gap:8px;max-width:360px}
+.ledger div{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:10px;align-items:center;font-size:13px;color:#c9d0ff}
+.ledger i{display:block;height:10px;border-radius:9px;background:#3a49a8;position:relative;overflow:hidden}
+.ledger i:after{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:#ff9b85;border-radius:9px}
+.gate form{padding:clamp(28px,5vw,72px);align-self:center;max-width:460px;width:100%;justify-self:center}
+.gate h2{font-size:30px;margin-bottom:6px}
+.roles{display:grid;gap:8px;margin:0 0 20px;padding:0;list-style:none;font-size:14px;color:var(--mute)}
+.roles b{color:var(--ink);text-transform:capitalize}
+@media(max-width:860px){.lot{grid-template-columns:64px minmax(0,1fr) auto}.lot .thumb{width:64px;height:64px}.sizes{grid-column:1/-1}.acts{grid-column:1/-1;justify-content:stretch}.acts .btn{flex:1}.sum{grid-template-columns:repeat(2,minmax(0,1fr))}.sum div:nth-child(2){border-right:0}.sum div:nth-child(-n+2){border-bottom:1px solid var(--line)}.gate{grid-template-columns:1fr}.gate .side{min-height:0}.ledger{display:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.drop{grid-template-columns:88px minmax(0,1fr)}.drop .thumb{width:88px;height:88px}.navrow .btn{flex:1}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script src="config.js"></script>
+</head>
+<body>
+
+<!-- ================= LOGIN / PASSWORD GATE ================= -->
+<div class="gate" id="gate">
+  <div class="side">
+    <div><h1>Stock Management System</h1><p>Every lot sent out for stitching, every piece that comes back.</p></div>
+    <div class="ledger" aria-hidden="true">
+      <div>S<i style="--w:30%"></i>12</div><div>M<i style="--w:55%"></i>25</div><div>L<i style="--w:20%"></i>8</div><div>XL<i style="--w:10%"></i>4</div><div>XXL<i style="--w:0%"></i>0</div>
+    </div>
+  </div>
+  <form id="loginForm" novalidate>
+    <h2>Sign in</h2><p class="hint" style="margin:0 0 20px">Use the username and password your admin gave you.</p>
+    <div class="field"><label for="lu">Username</label><input id="lu" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
+    <div class="field"><label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password"></div>
+    <div class="err" id="lErr"></div>
+    <button class="btn" style="width:100%" id="lBtn">Sign in</button>
+  </form>
+  <form id="pwForm" novalidate hidden>
+    <h2>Set your password</h2><p class="hint" style="margin:0 0 20px">Choose a new password before you start. At least 8 characters.</p>
+    <div class="field"><label for="po">Current password</label><input id="po" type="password" autocomplete="current-password"></div>
+    <div class="field"><label for="pn">New password</label><input id="pn" type="password" autocomplete="new-password"></div>
+    <div class="field"><label for="pc">Confirm new password</label><input id="pc" type="password" autocomplete="new-password"></div>
+    <div class="err" id="pErr"></div>
+    <button class="btn" style="width:100%">Save password</button>
+    <p style="text-align:center"><button type="button" class="mini" style="color:var(--mute)" id="pwCancel">Cancel</button> <button type="button" class="mini" style="color:var(--mute)" data-logout>Sign out</button></p>
+  </form>
+  <div id="noCfg" hidden style="padding:clamp(28px,5vw,72px);align-self:center">
+    <h2>Almost there</h2>
+    <p>This app isn't connected to its Google Sheet yet. Paste your Apps Script web app URL into <code>config.js</code> (see README.md, step 2), then reload.</p>
+  </div>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="app" hidden>
+<header class="band">
+  <div class="wrap">
+    <div class="hrow">
+      <div><h1>Stock Management System</h1><p>Every lot sent out for stitching, every piece that comes back.</p></div>
+      <div class="me"><span><b id="meName"></b> <span class="role" id="meRole"></span></span><button id="pwBtn">Change password</button><button data-logout>Sign out</button></div>
+    </div>
+    <nav id="nav">
+      <button data-v="stock">Stock</button>
+      <button data-v="new" data-need="editor">+ Outward entry</button>
+      <button data-v="inward" data-need="editor">Inward inventory</button>
+      <button data-v="history">History</button>
+      <button data-v="users" data-need="admin">Users</button>
+    </nav>
+  </div>
+</header>
+
+<main class="band"><div class="wrap">
+  <div id="sync" class="note" hidden></div>
+
+  <section class="view" id="v-stock">
+    <div class="sum" id="sum"></div>
+    <div class="bysize" id="bysize"></div>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Search SKU, vendor or bill no" aria-label="Search">
+      <div class="seg" id="fst">
+        <button data-f="active" aria-pressed="true">Remaining</button>
+        <button data-f="done" aria-pressed="false">Completed</button>
+        <button data-f="all" aria-pressed="false">All</button>
+      </div>
+      <button class="btn ghost" id="refresh">Refresh</button>
+    </div>
+    <div id="list"></div>
+  </section>
+
+  <section class="view form" id="v-new" hidden>
+    <div class="stepname" id="stepname"></div>
+    <div class="steps" id="steps"></div>
+    <div data-step="1">
+      <h2 id="newTitle">What are you sending out?</h2>
+      <div class="field">
+        <span class="lab">Photo of the design</span>
+        <label class="drop" for="photo">
+          <div class="thumb" id="photoPrev">+</div>
+          <div><b>Upload a photo</b><div class="hint">Tap to choose or take a picture. It's saved to Google Drive with the entry.</div>
+          <button type="button" class="mini" id="photoClear" hidden>Remove photo</button></div>
+          <input type="file" id="photo" accept="image/*">
+        </label>
+      </div>
+      <div class="or">and / or</div>
+      <div class="field"><label for="sku">SKU code</label><input id="sku" autocomplete="off" placeholder="e.g. RW-LIN-042"></div>
+    </div>
+    <div data-step="2" hidden>
+      <h2>Bill & vendor</h2>
+      <div class="field"><label for="bill">What is the bill no?</label><input id="bill" autocomplete="off"></div>
+      <div class="field"><label for="vendor">Who is the vendor?</label><input id="vendor" list="vendors" autocomplete="off"><datalist id="vendors"></datalist><div class="hint">Earlier vendors appear as you type.</div></div>
+    </div>
+    <div data-step="3" hidden>
+      <h2>Sizes & ratio</h2>
+      <div class="field">
+        <span class="lab">Which sizes will you make?</span>
+        <div class="ms" id="ms">
+          <button type="button" class="btn" id="msBtn" aria-expanded="false"><span id="msLabel">Select sizes</span><span aria-hidden="true">▾</span></button>
+          <div class="msPop" id="msPop" hidden></div>
+        </div>
+      </div>
+      <div class="field" id="ratioBox" hidden>
+        <span class="lab">Ratio</span>
+        <div class="grid" id="ratio"></div>
+        <div class="hint" id="ratioTxt"></div>
+      </div>
+    </div>
+    <div data-step="4" hidden>
+      <h2>Consumption & pieces</h2>
+      <div class="field"><label for="cons">Consumption of one piece (metres)</label><input id="cons" type="number" inputmode="decimal" min="0" step="0.01" placeholder="e.g. 1.6"></div>
+      <div class="field">
+        <span class="lab">What do you know?</span>
+        <div class="seg" id="modeSeg"><button data-m="fabric" aria-pressed="true">Fabric issued</button><button data-m="pieces" aria-pressed="false">Total pieces</button></div>
+      </div>
+      <div class="field"><label for="amt" id="amtLab">Fabric issued (metres)</label><input id="amt" type="number" inputmode="decimal" min="0" step="0.01"></div>
+      <div class="calcline" id="calcline">Enter consumption and quantity to split pieces by size.</div>
+      <table><thead><tr><th>Size</th><th class="n">Ratio</th><th class="n">Pieces</th><th class="n">Fabric (m)</th></tr></thead><tbody id="splitBody"></tbody><tfoot><tr><td>Total</td><td></td><td class="n" id="splitP"></td><td class="n" id="splitF"></td></tr></tfoot></table>
+      <div class="hint">Pieces are split by your ratio. You can adjust any size by hand.</div>
+    </div>
+    <div data-step="5" hidden>
+      <h2>Dispatch</h2>
+      <div class="field"><label for="odate">Outward date — when was it dispatched?</label><input id="odate" type="date"></div>
+      <div class="field"><label for="onote">Note (optional)</label><textarea id="onote" placeholder="Fabric lot, colour, instructions…"></textarea></div>
+      <span class="lab">Check before saving</span>
+      <dl class="review" id="review"></dl>
+    </div>
+    <div class="err" id="wErr"></div>
+    <div class="navrow">
+      <button class="btn ghost" id="wBack" type="button">Back</button>
+      <button class="btn" id="wNext" type="button">Next</button>
+    </div>
+  </section>
+
+  <section class="view form" id="v-inward" hidden>
+    <h2>Inward inventory</h2>
+    <div class="field"><label for="inLot">Which outward entry is coming back?</label><select id="inLot"></select></div>
+    <div id="inBody"></div>
+  </section>
+
+  <section class="view" id="v-history" hidden>
+    <div class="tools" style="justify-content:space-between">
+      <h2 class="vh" style="margin:0">Movement history</h2>
+      <div class="acts"><a class="btn ghost" id="sheetLink" target="_blank" rel="noopener" hidden>Open Google Sheet</a><button class="btn" id="xlsx">Download Excel</button></div>
+    </div>
+    <div id="histBody"></div>
+  </section>
+
+  <section class="view" id="v-users" hidden>
+    <div class="tools" style="justify-content:space-between">
+      <h2 class="vh" style="margin:0">Users</h2>
+      <button class="btn" id="addUser">+ Add user</button>
+    </div>
+    <ul class="roles">
+      <li><b>Admin</b> — everything, plus managing users and deleting entries.</li>
+      <li><b>Editor</b> — create and edit outward entries, take inward inventory, undo an inward.</li>
+      <li><b>Viewer</b> — see stock, details and history, and download Excel. Cannot change anything.</li>
+    </ul>
+    <div id="usersBody"></div>
+  </section>
+</div></main>
+</div>
+
+<div class="modal" id="modal" hidden><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
+<div class="busy" id="busy" hidden><span id="busyTxt">Saving…</span></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const API=String(window.STOCK_API_URL||'').trim();
+const SIZES=['S','M','L','XL','XXL'];
+const RANK={viewer:1,editor:2,admin:3};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const int=v=>Math.max(0,Math.round(num(v)));
+const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const fmtD=s=>{if(!s)return '—';const d=new Date(s+'T00:00');return isNaN(d)?esc(s):d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})};
+const fmtT=ms=>ms?new Date(ms).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Never';
+const m2=n=>(Math.round(n*100)/100).toLocaleString('en-IN');
+const safeImg=p=>typeof p==='string'&&(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p)||/^https:\/\/drive\.google\.com\/thumbnail\?id=[\w-]+&sz=w\d+$/.test(p))?p:'';
+const img=p=>`<img alt="" referrerpolicy="no-referrer" src="${esc(p)}">`;
+const thumb=l=>{const p=safeImg(l.photoUrl);return `<div class="thumb">${p?img(p):esc((l.sku||'?').slice(0,3).toUpperCase())}</div>`};
+const name=l=>l.sku||('Design · bill '+(l.billNo||'—'));
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+let token='',me=null,lots=[],users=[],sheetUrl='',filter='active',busy=false;
+const can=r=>me&&RANK[me.role]>=RANK[r];
+
+/* ---------- API ---------- */
+async function api(action,data={}){
+  let r;
+  try{r=await fetch(API,{method:'POST',body:JSON.stringify({action,token,...data})})}
+  catch{throw new Error('Cannot reach the server. Check your internet connection.')}
+  let j;try{j=await r.json()}catch{throw new Error('Unexpected reply from the server. Check the web app URL in config.js.')}
+  if(!j.ok){
+    if(j.code==='SESSION'){signOutLocal(j.error);}
+    else if(j.code==='MUST_CHANGE'){me&&(me.mustChange=true);showGate('pw')}
+    const e=new Error(j.error||'Something went wrong');e.code=j.code;throw e;
+  }
+  return j;
+}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),3200)}
+async function guard(fn,label='Saving…'){
+  if(busy)return;busy=true;$('#busyTxt').textContent=label;$('#busy').hidden=false;
+  try{await fn()}catch(e){if(e.code!=='SESSION')toast(e.message)}
+  finally{busy=false;$('#busy').hidden=true}
+}
+function setData(j){
+  if(Array.isArray(j.lots))lots=j.lots;
+  if(j.user){const old=me?.role;me=j.user;saveSession();applyMe();if(old!==me.role)show(location.hash.slice(1))}
+  sheetUrl=typeof j.sheetUrl==='string'&&/^https:\/\/docs\.google\.com\//.test(j.sheetUrl)?j.sheetUrl:'';
+  render();
+}
+async function load(silent){
+  try{setData(await api('getData'));$('#sync').hidden=true}
+  catch(e){if(!silent&&e.code!=='SESSION'&&e.code!=='MUST_CHANGE'){$('#sync').hidden=false;$('#sync').textContent=e.message}}
+}
+
+/* ---------- session ---------- */
+function saveSession(){try{localStorage.setItem('sms-session',JSON.stringify({token,me}))}catch{}}
+function signOutLocal(msg){token='';me=null;lots=[];try{localStorage.removeItem('sms-session')}catch{}showGate('login');if(msg)$('#lErr').textContent=msg}
+function showGate(which){
+  $('#app').hidden=true;$('#gate').hidden=false;
+  $('#loginForm').hidden=which!=='login';$('#pwForm').hidden=which!=='pw';$('#noCfg').hidden=which!=='cfg';
+  (which==='login'?$('#lu'):which==='pw'?$('#po'):null)?.focus();
+}
+function applyMe(){
+  $('#meName').textContent=me.name||me.username;$('#meRole').textContent=me.role;
+  document.querySelectorAll('[data-need]').forEach(b=>b.hidden=!can(b.dataset.need));
+  $('#pwCancel').hidden=!!me.mustChange;
+}
+function enterApp(){
+  $('#gate').hidden=true;$('#app').hidden=false;applyMe();
+  show(location.hash.slice(1)||'stock');load();
+}
+$('#pwCancel').onclick=()=>{['#po','#pn','#pc'].forEach(s=>$(s).value='');$('#pErr').textContent='';$('#gate').hidden=true;$('#app').hidden=false};
+$('#loginForm').onsubmit=e=>{e.preventDefault();$('#lErr').textContent='';
+  const u=$('#lu').value.trim(),p=$('#lp').value;if(!u||!p){$('#lErr').textContent='Enter username and password.';return}
+  guard(async()=>{try{const j=await api('login',{username:u,password:p});token=j.token;me=j.user;saveSession();$('#lp').value='';me.mustChange?showGate('pw'):enterApp()}catch(e){$('#lErr').textContent=e.message}},'Signing in…');
+};
+$('#pwForm').onsubmit=e=>{e.preventDefault();const o=$('#po').value,n=$('#pn').value,c=$('#pc').value;
+  if(n.length<8){$('#pErr').textContent='New password must be at least 8 characters.';return}
+  if(n!==c){$('#pErr').textContent='The two new passwords do not match.';return}
+  guard(async()=>{try{const j=await api('changePassword',{oldPassword:o,newPassword:n});me=j.user;saveSession();['#po','#pn','#pc'].forEach(s=>$(s).value='');$('#pErr').textContent='';toast('Password saved');enterApp()}catch(e){$('#pErr').textContent=e.message}});
+};
+$('#pwBtn').onclick=()=>{applyMe();showGate('pw')};
+document.addEventListener('click',e=>{if(e.target.closest('[data-logout]')){api('logout').catch(()=>{});signOutLocal()}});
+
+/* ---------- routing ---------- */
+const VIEWS=['stock','new','inward','history','users'];
+const NEED={new:'editor',inward:'editor',users:'admin'};
+function show(v){
+  if(!VIEWS.includes(v)||(NEED[v]&&!can(NEED[v])))v='stock';
+  for(const x of VIEWS)$('#v-'+x).hidden=x!==v;
+  document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v));
+  if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);
+  if(v==='new'&&!w)startWizard();
+  if(v==='inward')renderInward();
+  if(v==='users')loadUsers();
+}
+$('#nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v==='new'&&w&&w.id)w=null;show(b.dataset.v)};
+addEventListener('hashchange',()=>{if(me)show(location.hash.slice(1))});
+
+/* ---------- maths ---------- */
+function calc(l){
+  const sizes=(l.sizes||[]).filter(s=>SIZES.includes(s));
+  const p={},r={},rem={};let P=0,R=0,Rem=0;
+  for(const s of sizes){p[s]=int(l.planned?.[s]);r[s]=0}
+  for(const i of l.inwards||[])for(const s of sizes)r[s]+=int(i.qty?.[s]);
+  for(const s of sizes){rem[s]=Math.max(0,p[s]-r[s]);P+=p[s];R+=r[s];Rem+=rem[s]}
+  return{sizes,p,r,rem,P,R,Rem,status:R===0?'open':Rem===0?'done':'partial'};
+}
+const LABEL={open:'At vendor',partial:'Partly received',done:'Completed'};
+
+/* ---------- stock view ---------- */
+function render(){
+  const all=lots.map(l=>({l,c:calc(l)}));
+  const out=all.reduce((a,x)=>a+x.c.Rem,0),recd=all.reduce((a,x)=>a+x.c.R,0),sent=all.reduce((a,x)=>a+x.c.P,0);
+  $('#sum').innerHTML=`<div class="hot"><b>${out.toLocaleString('en-IN')}</b><span>pieces still at vendors</span></div><div><b>${all.filter(x=>x.c.Rem>0).length}</b><span>open lots</span></div><div><b>${sent.toLocaleString('en-IN')}</b><span>pieces sent out</span></div><div><b>${recd.toLocaleString('en-IN')}</b><span>pieces received</span></div>`;
+  const bs={};for(const s of SIZES)bs[s]=0;for(const x of all)for(const s of x.c.sizes)bs[s]+=x.c.rem[s];
+  $('#bysize').innerHTML='Remaining by size '+SIZES.map(s=>`<span class="pill">${s} <b>${bs[s]}</b></span>`).join('');
+  const q=$('#q').value.trim().toLowerCase();
+  let rows=all.filter(x=>filter==='all'||(filter==='done'?x.c.Rem===0:x.c.Rem>0));
+  if(q)rows=rows.filter(x=>[x.l.sku,x.l.vendor,x.l.billNo].some(v=>String(v||'').toLowerCase().includes(q)));
+  rows.sort((a,b)=>String(b.l.outwardDate||'').localeCompare(String(a.l.outwardDate||''))||(b.l.createdAt||0)-(a.l.createdAt||0));
+  const ed=can('editor');
+  $('#list').innerHTML=rows.length?rows.map(({l,c})=>{
+    const days=l.outwardDate?Math.max(0,Math.floor((Date.now()-new Date(l.outwardDate+'T00:00'))/864e5)):null;
+    return `<article class="lot">${thumb(l)}
+      <div class="meta"><h3>${esc(name(l))}</h3><p>${esc(l.vendor||'—')} · Bill ${esc(l.billNo||'—')}</p><p>Out ${fmtD(l.outwardDate)}${days!=null&&c.Rem>0?` · ${days} day${days===1?'':'s'}`:''}</p><span class="chip ${c.status}">${LABEL[c.status]}</span></div>
+      <div class="sizes">${c.sizes.map(s=>`<div class="sz"><b>${s}</b><span class="${c.rem[s]?'':'z'}">${c.rem[s]}</span><small>of ${c.p[s]}</small><i style="width:${c.p[s]?Math.round(c.r[s]/c.p[s]*100):0}%"></i></div>`).join('')}</div>
+      <div class="tot"><b>${c.Rem}</b><small>remaining of ${c.P}</small></div>
+      <div class="acts">${ed&&c.Rem>0?`<button class="btn" data-in="${esc(l.id)}">Receive</button>`:''}<button class="btn ghost" data-open="${esc(l.id)}">Details</button></div>
+    </article>`}).join('')
+    :`<div class="empty">${lots.length?'<h3>Nothing matches</h3>Try another search or filter.':`<h3>No outward entries yet</h3><p>Entries appear here when a lot goes out for stitching.</p>${ed?'<button class="btn" data-go="new">+ Outward entry</button>':''}`}</div>`;
+  $('#vendors').innerHTML=[...new Set(lots.map(l=>l.vendor).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('');
+  $('#sheetLink').hidden=!sheetUrl;if(sheetUrl)$('#sheetLink').href=sheetUrl;
+  if(!$('#v-inward').hidden)renderInward();
+  renderHistory();
+}
+$('#q').oninput=render;
+$('#fst').onclick=e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.f;$('#fst').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()};
+$('#refresh').onclick=()=>guard(()=>load(),'Refreshing…');
+
+/* ---------- outward wizard ---------- */
+const STEPS=['Design','Bill & vendor','Sizes & ratio','Consumption','Dispatch'];
+let w=null,step=1;
+function startWizard(src){
+  w=src?{...clone(src),photo:src.photoUrl||'',photoData:'',removePhoto:false}:{id:null,sku:'',photo:'',photoData:'',removePhoto:false,billNo:'',vendor:'',sizes:[],ratio:{},mode:'fabric',consumption:'',amount:'',planned:{},outwardDate:today(),note:''};
+  step=1;$('#newTitle').textContent=w.id?'Edit outward entry':'What are you sending out?';
+  $('#sku').value=w.sku||'';$('#bill').value=w.billNo||'';$('#vendor').value=w.vendor||'';$('#cons').value=w.consumption||'';$('#amt').value=w.amount||'';$('#odate').value=w.outwardDate||today();$('#onote').value=w.note||'';
+  drawPhoto();buildMs();setMode(w.mode,true);drawStep();
+}
+function drawStep(){
+  document.querySelectorAll('[data-step]').forEach(s=>s.hidden=+s.dataset.step!==step);
+  $('#steps').innerHTML=STEPS.map((_,i)=>`<i class="${i<step?'on':''}"></i>`).join('');
+  $('#stepname').textContent=`Step ${step} of 5 · ${STEPS[step-1]}`;
+  $('#wBack').style.visibility=step>1?'visible':'hidden';
+  $('#wNext').textContent=step<5?'Next':(w.id?'Save changes':'Create entry');
+  $('#wErr').textContent='';
+  if(step===4)drawSplit(!Object.keys(w.planned||{}).length);
+  if(step===5)drawReview();
+}
+function drawPhoto(){const s=safeImg(w.photo);$('#photoPrev').innerHTML=s?img(s):'+';$('#photoClear').hidden=!s}
+function shrink(file){return new Promise((res,rej)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);let q=.82,d=c.toDataURL('image/jpeg',q);while(d.length>400000&&q>.4){q-=.1;d=c.toDataURL('image/jpeg',q)}res(d)};im.onerror=()=>{URL.revokeObjectURL(u);rej()};im.src=u})}
+$('#photo').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=await shrink(f);w.photo=d;w.photoData=d;w.removePhoto=false;drawPhoto()}catch{toast('Could not read that image')}e.target.value=''};
+$('#photoClear').onclick=e=>{e.preventDefault();e.stopPropagation();w.photo='';w.photoData='';w.removePhoto=true;drawPhoto()};
+
+function buildMs(){
+  $('#msPop').innerHTML=`<label><input type="checkbox" data-all> Select all</label>`+SIZES.map(s=>`<label><input type="checkbox" value="${s}" ${w.sizes.includes(s)?'checked':''}> ${s}</label>`).join('');
+  syncMs();
+}
+function syncMs(){
+  w.sizes=SIZES.filter(s=>w.sizes.includes(s));
+  $('#msLabel').textContent=w.sizes.length?w.sizes.join(', '):'Select sizes';
+  $('#msPop [data-all]').checked=w.sizes.length===SIZES.length;
+  for(const s of w.sizes)if(!(int(w.ratio[s])>0))w.ratio[s]=1;
+  for(const k of Object.keys(w.ratio))if(!w.sizes.includes(k))delete w.ratio[k];
+  $('#ratioBox').hidden=!w.sizes.length;
+  $('#ratio').innerHTML=w.sizes.map(s=>`<div><label for="r-${s}">${s}</label><input id="r-${s}" data-r="${s}" type="number" inputmode="numeric" min="1" step="1" value="${int(w.ratio[s])}"></div>`).join('');
+  ratioTxt();
+}
+const ratioTxt=()=>$('#ratioTxt').textContent=w.sizes.length?'Ratio '+w.sizes.join(' : ')+' = '+w.sizes.map(s=>int(w.ratio[s])).join(' : '):'';
+$('#msBtn').onclick=()=>{const p=$('#msPop');p.hidden=!p.hidden;$('#msBtn').setAttribute('aria-expanded',!p.hidden)};
+document.addEventListener('click',e=>{if(!e.target.closest('#ms')){$('#msPop').hidden=true;$('#msBtn').setAttribute('aria-expanded','false')}});
+$('#msPop').onchange=e=>{const t=e.target;if(t.dataset.all!==undefined){w.sizes=t.checked?[...SIZES]:[];$('#msPop').querySelectorAll('input[value]').forEach(i=>i.checked=t.checked)}else{w.sizes=t.checked?[...w.sizes,t.value]:w.sizes.filter(s=>s!==t.value)}w.planned={};syncMs()};
+$('#ratio').oninput=e=>{const s=e.target.dataset.r;if(s){w.ratio[s]=e.target.value;w.planned={};ratioTxt()}};
+
+function setMode(m,silent){w.mode=m==='pieces'?'pieces':'fabric';$('#modeSeg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===w.mode));$('#amtLab').textContent=w.mode==='fabric'?'Fabric issued (metres)':'Total pieces to make';$('#amt').step=w.mode==='fabric'?'0.01':'1';if(!silent)drawSplit(true)}
+$('#modeSeg').onclick=e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)};
+$('#cons').oninput=()=>{w.consumption=$('#cons').value;drawSplit(true)};
+$('#amt').oninput=()=>{w.amount=$('#amt').value;drawSplit(true)};
+
+function autoSplit(){
+  const c=num(w.consumption),a=num(w.amount),rs=w.sizes.map(s=>int(w.ratio[s])),sum=rs.reduce((x,y)=>x+y,0);
+  const T=w.mode==='fabric'?(c>0?Math.floor(a/c+1e-9):0):int(a);
+  const base=w.sizes.map((s,i)=>sum?T*rs[i]/sum:0),fl=base.map(Math.floor);let left=T-fl.reduce((x,y)=>x+y,0);
+  base.map((v,i)=>[v-fl[i],i]).sort((x,y)=>y[0]-x[0]).forEach(([,i])=>{if(left>0){fl[i]++;left--}});
+  w.planned={};w.sizes.forEach((s,i)=>w.planned[s]=fl[i]);
+}
+function drawSplit(recalc){
+  if(recalc)autoSplit();
+  $('#splitBody').innerHTML=w.sizes.map(s=>`<tr><td><b>${s}</b></td><td class="n">${int(w.ratio[s])}</td><td class="n"><input data-p="${s}" type="number" inputmode="numeric" min="0" step="1" value="${int(w.planned[s])}" aria-label="${s} pieces"></td><td class="n" id="f-${s}"></td></tr>`).join('');
+  splitTotals();
+}
+function splitTotals(){
+  const c=num(w.consumption),P=w.sizes.reduce((a,s)=>a+int(w.planned[s]),0),F=P*c;
+  for(const s of w.sizes){const e=$('#f-'+s);if(e)e.textContent=m2(int(w.planned[s])*c)}
+  $('#splitP').textContent=P;$('#splitF').textContent=m2(F);
+  let t;
+  if(!(c>0))t='Enter the consumption of one piece.';
+  else if(w.mode==='fabric'){const a=num(w.amount);t=a>0?`<b>${P} pieces</b> from ${m2(a)} m at ${m2(c)} m each · uses ${m2(F)} m · <b>${m2(Math.max(0,a-F))} m</b> left over`:'Enter fabric issued to split pieces.'}
+  else t=P>0?`<b>${P} pieces</b> × ${m2(c)} m = <b>${m2(F)} m</b> fabric needed`:'Enter total pieces to split.';
+  $('#calcline').innerHTML=t;
+}
+$('#splitBody').oninput=e=>{const s=e.target.dataset.p;if(s){w.planned[s]=int(e.target.value);splitTotals()}};
+
+function drawReview(){
+  const c=num(w.consumption),P=w.sizes.reduce((a,s)=>a+int(w.planned[s]),0),p=safeImg(w.photo);
+  $('#review').innerHTML=(p?`<dt>Photo</dt><dd><div class="thumb">${img(p)}</div></dd>`:'')+
+  `<dt>SKU</dt><dd>${esc(w.sku||'—')}</dd><dt>Bill no</dt><dd>${esc(w.billNo)}</dd><dt>Vendor</dt><dd>${esc(w.vendor)}</dd>
+   <dt>Ratio</dt><dd>${w.sizes.map(s=>s+' '+int(w.ratio[s])).join(' : ')}</dd>
+   <dt>Pieces</dt><dd>${w.sizes.map(s=>s+' '+int(w.planned[s])).join(' · ')} — <b>${P} total</b></dd>
+   <dt>Consumption</dt><dd>${m2(c)} m / piece · ${m2(P*c)} m total${w.mode==='fabric'?` (issued ${m2(num(w.amount))} m)`:''}</dd>`;
+}
+function validate(){
+  if(step===1){w.sku=$('#sku').value.trim();if(!w.sku&&!safeImg(w.photo))return'Upload a photo or enter the SKU code.'}
+  if(step===2){w.billNo=$('#bill').value.trim();w.vendor=$('#vendor').value.trim();if(!w.billNo)return'Enter the bill no.';if(!w.vendor)return'Enter the vendor.'}
+  if(step===3){if(!w.sizes.length)return'Select at least one size.';if(w.sizes.some(s=>!(int(w.ratio[s])>0)))return'Each ratio must be 1 or more.'}
+  if(step===4){if(!(num(w.consumption)>0))return'Enter consumption per piece.';if(!(w.sizes.reduce((a,s)=>a+int(w.planned[s]),0)>0))return'Pieces add up to 0 — check fabric or total pieces.'}
+  if(step===5){w.outwardDate=$('#odate').value;w.note=$('#onote').value.trim();if(!w.outwardDate)return'Pick the outward date.'}
+  return'';
+}
+$('#wBack').onclick=()=>{if(step>1){step--;drawStep()}};
+$('#wNext').onclick=()=>{
+  const e=validate();if(e){$('#wErr').textContent=e;return}
+  if(step<5){step++;drawStep();return}
+  const lot={id:w.id||'',sku:w.sku,billNo:w.billNo,vendor:w.vendor,sizes:[...w.sizes],ratio:{},planned:{},mode:w.mode,consumption:num(w.consumption),amount:num(w.amount),outwardDate:w.outwardDate,note:w.note};
+  for(const s of lot.sizes){lot.ratio[s]=int(w.ratio[s]);lot.planned[s]=int(w.planned[s])}
+  if(w.photoData)lot.photoData=w.photoData;else if(w.removePhoto)lot.removePhoto=true;
+  const editing=!!w.id;
+  guard(async()=>{try{setData(await api('saveLot',{lot}));toast(editing?'Entry updated':'Outward entry created');w=null;show('stock')}catch(e){$('#wErr').textContent=e.message;throw e}});
+};
+
+/* ---------- inward ---------- */
+let inSel='';
+function renderInward(){
+  const open=lots.map(l=>({l,c:calc(l)})).filter(x=>x.c.Rem>0).sort((a,b)=>String(a.l.outwardDate).localeCompare(String(b.l.outwardDate)));
+  if(!open.find(x=>x.l.id===inSel))inSel=open[0]?.l.id||'';
+  const keep=readIn();
+  $('#inLot').innerHTML=open.length?open.map(({l,c})=>`<option value="${esc(l.id)}" ${l.id===inSel?'selected':''}>${esc(name(l))} · ${esc(l.vendor)} · Bill ${esc(l.billNo)} · ${c.Rem} pcs remaining</option>`).join(''):'<option value="">No outward entries with pieces remaining</option>';
+  $('#inLot').disabled=!open.length;
+  const x=open.find(x=>x.l.id===inSel);
+  if(!x){$('#inBody').innerHTML=`<div class="empty"><h3>Nothing to receive</h3>Every outward entry is fully received.</div>`;return}
+  const{l,c}=x,k=keep.id===l.id;
+  $('#inBody').innerHTML=`<div class="incard">${thumb(l)}<div><b>${esc(name(l))}</b><div class="hint">${esc(l.vendor)} · Bill ${esc(l.billNo)} · out ${fmtD(l.outwardDate)}</div></div></div>
+   <span class="lab">Pieces coming in, by size</span>
+   <table class="stack"><thead><tr><th>Size</th><th class="n">Sent</th><th class="n">Received</th><th class="n">Remaining</th><th class="n">Receiving now</th></tr></thead>
+   <tbody>${c.sizes.map(s=>`<tr><td><b>${s}</b></td><td class="n">${c.p[s]}</td><td class="n">${c.r[s]}</td><td class="n">${c.rem[s]}</td><td class="n"><input data-q="${s}" data-max="${c.rem[s]}" type="number" inputmode="numeric" min="0" max="${c.rem[s]}" step="1" value="${k&&keep.q[s]?esc(keep.q[s]):''}" placeholder="0" ${c.rem[s]?'':'disabled'} aria-label="${s} receiving now"></td></tr>`).join('')}</tbody></table>
+   <div class="calcline" id="inLine"></div>
+   <div class="field"><label for="inDate">Inward date</label><input id="inDate" type="date" value="${esc(k&&keep.date?keep.date:today())}"></div>
+   <div class="field"><label for="inRef">Challan / reference no (optional)</label><input id="inRef" autocomplete="off" value="${esc(k?keep.ref:'')}"></div>
+   <div class="err" id="inErr"></div>
+   <div class="navrow"><button class="btn ghost" data-fill>Fill all remaining</button><button class="btn" id="inSave">Save inward</button></div>`;
+  inLine();
+}
+function readIn(){const q={};document.querySelectorAll('#inBody [data-q]').forEach(i=>q[i.dataset.q]=i.value);return{id:$('#inBody [data-q]')?inSel:'',q,date:$('#inDate')?.value,ref:$('#inRef')?.value||''}}
+function inLine(){
+  const l=lots.find(x=>x.id===inSel);if(!l)return;const c=calc(l);let n=0,bad=false;
+  document.querySelectorAll('#inBody [data-q]').forEach(i=>{const v=int(i.value),o=v>int(i.dataset.max);i.classList.toggle('over',o);bad=bad||o;n+=v});
+  $('#inLine').innerHTML=`Receiving <b>${n} pcs</b> · remaining after save: <b>${Math.max(0,c.Rem-n)}</b> of ${c.P}`;
+  $('#inErr').textContent=bad?'Some sizes are more than what is remaining.':'';
+}
+$('#inLot').onchange=e=>{inSel=e.target.value;$('#inBody').innerHTML='';renderInward()};
+$('#inBody').addEventListener('input',e=>{if(e.target.dataset.q)inLine()});
+$('#inBody').addEventListener('click',e=>{
+  if(e.target.closest('[data-fill]')){document.querySelectorAll('#inBody [data-q]').forEach(i=>i.value=int(i.dataset.max)||'');inLine();return}
+  if(e.target.id!=='inSave')return;
+  const l=lots.find(x=>x.id===inSel);if(!l)return;
+  const c=calc(l),qty={};let n=0;
+  for(const s of c.sizes){const v=int(document.querySelector(`#inBody [data-q="${s}"]`)?.value);if(v>c.rem[s]){$('#inErr').textContent=`${s}: only ${c.rem[s]} remaining.`;return}if(v){qty[s]=v;n+=v}}
+  if(!n){$('#inErr').textContent='Enter pieces for at least one size.';return}
+  const date=$('#inDate').value;if(!date){$('#inErr').textContent='Pick the inward date.';return}
+  guard(async()=>{
+    try{const j=await api('addInward',{lotId:l.id,date,ref:$('#inRef').value.trim(),qty});$('#inBody').innerHTML='';setData(j);renderInward();toast(`${n} pcs received into warehouse`)}
+    catch(e){$('#inErr').textContent=e.message;throw e}
+  });
+});
+
+/* ---------- history & Excel ---------- */
+function events(){
+  const ev=[];
+  for(const l of lots){const c=calc(l);
+    ev.push({d:l.outwardDate||'',at:l.createdAt||0,t:'Outward',l,ref:l.billNo,qty:c.p,n:c.P,sizes:c.sizes,by:l.createdBy});
+    for(const i of l.inwards||[]){const q={};let n=0;for(const s of c.sizes){q[s]=int(i.qty?.[s]);n+=q[s]}ev.push({d:i.date||'',at:i.at||0,t:'Inward',l,ref:i.ref,qty:q,n,sizes:c.sizes,by:i.by})}}
+  return ev.sort((a,b)=>String(b.d).localeCompare(String(a.d))||b.at-a.at);
+}
+function renderHistory(){
+  const ev=events();
+  $('#histBody').innerHTML=ev.length?`<table class="stack"><thead><tr><th>Date</th><th>Type</th><th>SKU / design</th><th>Vendor</th><th>Bill / challan</th><th>Sizes</th><th class="n">Pieces</th><th>By</th></tr></thead><tbody>${ev.slice(0,500).map(e=>`<tr><td>${fmtD(e.d)}</td><td><span class="chip ${e.t==='Inward'?'done':'open'}">${e.t}</span></td><td>${esc(name(e.l))}</td><td>${esc(e.l.vendor)}</td><td>${esc(e.ref||'—')}</td><td>${e.sizes.filter(s=>e.qty[s]).map(s=>`${s} ${e.qty[s]}`).join(' · ')}</td><td class="n"><b>${e.t==='Inward'?'+':'−'}${e.n}</b></td><td>${esc(e.by||'')}</td></tr>`).join('')}</tbody></table>`:'<div class="empty"><h3>No movements yet</h3>Outward and inward entries will be listed here.</div>';
+}
+function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+$('#xlsx').onclick=()=>guard(async()=>{
+  try{await loadXLSX()}catch{throw new Error('Could not load the Excel tool. Check your connection.')}
+  const stock=lots.map(l=>{const c=calc(l),o={SKU:l.sku,Vendor:l.vendor,'Bill No':l.billNo,'Outward Date':l.outwardDate};for(const s of SIZES){const on=c.sizes.includes(s);o[s+' Sent']=on?c.p[s]:'';o[s+' Received']=on?c.r[s]:'';o[s+' Remaining']=on?c.rem[s]:''}o['Total Sent']=c.P;o['Total Received']=c.R;o['Total Remaining']=c.Rem;o.Status=LABEL[c.status];return o});
+  const outw=lots.map(l=>{const o={ID:l.id,SKU:l.sku,'Bill No':l.billNo,Vendor:l.vendor,Sizes:l.sizes.join(', ')};for(const s of SIZES)o['Ratio '+s]=l.ratio?.[s]??'';for(const s of SIZES)o['Sent '+s]=l.planned?.[s]??'';const c=calc(l);o['Total Sent']=c.P;o['Consumption (m/pc)']=l.consumption;o['Fabric Needed (m)']=Math.round(c.P*l.consumption*100)/100;o['Outward Date']=l.outwardDate;o.Note=l.note;o['Created By']=l.createdBy;return o});
+  const inw=lots.flatMap(l=>(l.inwards||[]).map(i=>{const o={ID:i.id,'Outward ID':l.id,SKU:l.sku,Vendor:l.vendor,'Bill No':l.billNo,'Inward Date':i.date,'Challan / Ref':i.ref};let n=0;for(const s of SIZES){o[s]=int(i.qty?.[s])||'';n+=int(i.qty?.[s])}o.Total=n;o['Created By']=i.by;return o}));
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(stock),'Stock');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(outw),'Outward');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(inw),'Inward');
+  XLSX.writeFile(wb,`Rawayi-stock-${today()}.xlsx`);
+},'Preparing Excel…');
+
+/* ---------- users (admin) ---------- */
+async function loadUsers(){try{const j=await api('listUsers');users=j.users||[];renderUsers()}catch(e){$('#usersBody').innerHTML=`<p class="err">${esc(e.message)}</p>`}}
+function renderUsers(){
+  $('#usersBody').innerHTML=`<table class="stack"><thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead><tbody>${users.map(u=>`<tr><td><b>${esc(u.username)}</b></td><td>${esc(u.name)}</td><td style="text-transform:capitalize">${esc(u.role)}</td><td>${u.active?(u.mustChange?'<span class="chip partial">Password not set</span>':'<span class="chip done">Active</span>'):'<span class="chip open">Inactive</span>'}</td><td>${fmtT(u.lastLogin)}</td><td class="n"><button class="btn ghost" data-user="${esc(u.username)}">Edit</button></td></tr>`).join('')}</tbody></table>`;
+}
+function userForm(u){
+  const isNew=!u;u=u||{username:'',name:'',role:'editor',active:true};const self=me&&u.username===me.username;
+  openModal(`<div class="top"><h3>${isNew?'Add user':'Edit '+esc(u.username)}</h3><button class="x" data-close aria-label="Close">×</button></div>
+   <form id="uf" novalidate>
+   ${isNew?`<div class="field"><label for="uu">Username</label><input id="uu" autocapitalize="none" spellcheck="false" placeholder="e.g. ramesh"><div class="hint">Lowercase letters, numbers, dot, dash or underscore.</div></div>`:''}
+   <div class="field"><label for="un">Full name</label><input id="un" value="${esc(u.name)}"></div>
+   <div class="field"><label for="ur">Role</label><select id="ur" ${self?'disabled':''}>${['viewer','editor','admin'].map(r=>`<option value="${r}" ${u.role===r?'selected':''}>${r[0].toUpperCase()+r.slice(1)}</option>`).join('')}</select>${self?'<div class="hint">You cannot change your own role.</div>':''}</div>
+   ${isNew?'':`<div class="field"><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" class="chk" id="ua" ${u.active?'checked':''} ${self?'disabled':''}> Active — can sign in</label></div>`}
+   <div class="field"><label for="up">${isNew?'Temporary password':'Reset password (optional)'}</label><input id="up" type="text" autocomplete="off" placeholder="${isNew?'At least 8 characters':'Leave blank to keep current'}"><div class="hint">They will be asked to set their own password at first sign-in.</div></div>
+   <div class="err" id="uErr"></div>
+   <div class="navrow">${isNew||self?'<span></span>':`<button type="button" class="btn danger" data-deluser="${esc(u.username)}">Delete user</button>`}<button class="btn">${isNew?'Create user':'Save'}</button></div></form>`);
+  $('#uf').onsubmit=e=>{e.preventDefault();
+    const body={isNew,username:isNew?$('#uu').value.trim().toLowerCase():u.username,name:$('#un').value.trim(),role:self?'admin':$('#ur').value,active:isNew?true:(self?true:$('#ua').checked),password:$('#up').value};
+    if(isNew&&!/^[a-z0-9._-]{3,30}$/.test(body.username)){$('#uErr').textContent='Username: 3–30 lowercase letters, numbers, dot, dash or underscore.';return}
+    if((isNew||body.password)&&body.password.length<8){$('#uErr').textContent='Password must be at least 8 characters.';return}
+    guard(async()=>{try{const j=await api('saveUser',{user:body});users=j.users;renderUsers();closeModal();toast(isNew?'User created':'User updated')}catch(e){$('#uErr').textContent=e.message;throw e}});
+  };
+}
+$('#addUser').onclick=()=>userForm(null);
+
+/* ---------- modal & details ---------- */
+function openModal(html){$('#sheet').innerHTML=html;$('#modal').hidden=false;$('#sheet').querySelector('input,button')?.focus()}
+function closeModal(){$('#modal').hidden=true}
+$('#modal').onclick=e=>{if(e.target.id==='modal'||e.target.closest('[data-close]'))closeModal()};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeModal()});
+function details(id){
+  const l=lots.find(x=>x.id===id);if(!l)return closeModal();const c=calc(l),cons=num(l.consumption),ed=can('editor');
+  const p=safeImg(l.photoUrl);
+  openModal(`<div class="top">${p?`<div class="thumb">${img(p)}</div>`:thumb(l)}<div><h3>${esc(name(l))}</h3><div class="hint">${esc(l.vendor)} · Bill ${esc(l.billNo)}<br>Out ${fmtD(l.outwardDate)} · ${m2(cons)} m / piece${l.createdBy?' · by '+esc(l.createdBy):''}</div><span class="chip ${c.status}">${LABEL[c.status]}</span></div><button class="x" data-close aria-label="Close">×</button></div>
+   ${l.note?`<p class="hint">${esc(l.note)}</p>`:''}
+   <table><thead><tr><th>Size</th><th class="n">Ratio</th><th class="n">Sent</th><th class="n">Received</th><th class="n">Remaining</th><th class="n">Fabric</th></tr></thead>
+   <tbody>${c.sizes.map(s=>`<tr><td><b>${s}</b></td><td class="n">${int(l.ratio?.[s])}</td><td class="n">${c.p[s]}</td><td class="n">${c.r[s]}</td><td class="n"><b>${c.rem[s]}</b></td><td class="n">${m2(c.p[s]*cons)} m</td></tr>`).join('')}</tbody>
+   <tfoot><tr><td>Total</td><td></td><td class="n">${c.P}</td><td class="n">${c.R}</td><td class="n">${c.Rem}</td><td class="n">${m2(c.P*cons)} m</td></tr></tfoot></table>
+   <span class="lab" style="margin-top:16px">Inward entries</span>
+   ${(l.inwards||[]).length?`<ul class="hist">${[...l.inwards].sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(i=>`<li><span><b>${fmtD(i.date)}</b>${i.ref?' · '+esc(i.ref):''}${i.by?' · '+esc(i.by):''}<br>${c.sizes.filter(s=>int(i.qty?.[s])).map(s=>`${s} ${int(i.qty[s])}`).join(' · ')}</span>${ed?`<button class="mini" data-delin="${esc(l.id)}|${esc(i.id)}">Undo</button>`:''}</li>`).join('')}</ul>`:'<p class="hint">Nothing received yet.</p>'}
+   ${ed?`<div class="acts" style="justify-content:flex-start">${c.Rem>0?`<button class="btn" data-in="${esc(l.id)}">Receive</button>`:''}<button class="btn ghost" data-edit="${esc(l.id)}">Edit</button>${can('admin')?`<button class="btn danger" data-del="${esc(l.id)}">Delete entry</button>`:''}</div>`:''}`);
+}
+function confirmBox(text,label,fn){
+  openModal(`<h3 style="margin-bottom:10px">${esc(text)}</h3><p class="hint">This can't be undone.</p><div class="navrow"><button class="btn ghost" data-close>Cancel</button><button class="btn danger" id="cfm">${esc(label)}</button></div>`);
+  $('#cfm').onclick=()=>guard(fn);
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-in],[data-open],[data-go],[data-edit],[data-del],[data-delin],[data-user],[data-deluser]');if(!t)return;
+  if(t.dataset.go){if(t.dataset.go==='new')w=null;show(t.dataset.go)}
+  else if(t.dataset.in){closeModal();inSel=t.dataset.in;$('#inBody').innerHTML='';show('inward')}
+  else if(t.dataset.open)details(t.dataset.open);
+  else if(t.dataset.edit){const l=lots.find(x=>x.id===t.dataset.edit);closeModal();if(l){startWizard(l);show('new')}}
+  else if(t.dataset.del){const l=lots.find(x=>x.id===t.dataset.del);if(l)confirmBox(`Delete ${name(l)} and all its inward entries?`,'Delete',async()=>{setData(await api('deleteLot',{id:l.id}));closeModal();toast('Entry deleted')})}
+  else if(t.dataset.delin){const[lid,iid]=t.dataset.delin.split('|');
+    confirmBox('Undo this inward entry? The pieces go back to remaining.','Undo inward',async()=>{setData(await api('deleteInward',{id:iid}));toast('Inward entry removed');details(lid)})}
+  else if(t.dataset.user){userForm(users.find(u=>u.username===t.dataset.user))}
+  else if(t.dataset.deluser){const un=t.dataset.deluser;confirmBox(`Delete user ${un}?`,'Delete user',async()=>{const j=await api('deleteUser',{username:un});users=j.users;renderUsers();closeModal();toast('User deleted')})}
+});
+
+/* ---------- start ---------- */
+setInterval(()=>{if(token&&me&&!me.mustChange&&!busy&&document.visibilityState==='visible'&&$('#v-new').hidden&&$('#modal').hidden)load(true)},60000);
+if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(API))showGate('cfg');
+else{
+  try{const s=JSON.parse(localStorage.getItem('sms-session')||'null');if(s&&s.token&&s.me){token=s.token;me=s.me}}catch{}
+  if(!token)showGate('login');else if(me.mustChange)showGate('pw');else enterApp();
+}
+}
+</script>
+</body>
+</html>
